@@ -8,20 +8,16 @@ anchor_path="/us/en/printers/ECOSYSP2040DW"
 downloads_url="https://www.kyoceradocumentsolutions.us/en/support/downloads.name-$(printf '%s' "$anchor_path" | base64 | tr -d '\n').html"
 
 repo_root=$(git rev-parse --show-toplevel)
-system=$(nix eval --impure --raw --expr 'builtins.currentSystem')
 
-result=$(nix --extra-experimental-features 'nix-command flakes' eval --impure --raw --expr "
+result=$(nix --extra-experimental-features 'nix-command eval' --impure --raw --expr "
   let
-    flake = builtins.getFlake \"$repo_root\";
-    pkg = flake.legacyPackages.\"$system\".\"$attr\";
+    pkg = (import \"$repo_root\" { }).\"$attr\";
     pos = builtins.unsafeGetAttrPos \"version\" pkg;
-    outPath = toString flake.outPath;
-    relFile = builtins.substring (builtins.stringLength outPath) (-1) pos.file;
   in
-  relFile + \"\n\" + pkg.version + \"\n\" + pkg.src.url + \"\n\" + pkg.src.outputHash
+  pos.file + \"\n\" + pkg.version + \"\n\" + pkg.src.url + \"\n\" + pkg.src.outputHash
 ")
 
-deriv_file="$repo_root$(printf '%s' "$result" | sed -n 1p)"
+deriv_file=$(printf '%s' "$result" | sed -n 1p)
 old_version=$(printf '%s' "$result" | sed -n 2p)
 old_url=$(printf '%s' "$result" | sed -n 3p)
 old_hash=$(printf '%s' "$result" | sed -n 4p)
@@ -63,10 +59,7 @@ new_hash=$(
   NEW_URL="$new_url" \
     nurl --hash --expr "
       let
-        flake = builtins.getFlake \"$repo_root\";
-        pkgs = flake.legacyPackages.\"$system\";
-        pkg = pkgs.\"$attr\";
-        src = pkg.src;
+        pkg = (import \"$repo_root\" { }).\"$attr\";
       in pkg.src.overrideAttrs (_: {
         urls = [ (builtins.getEnv \"NEW_URL\") ];
       })
